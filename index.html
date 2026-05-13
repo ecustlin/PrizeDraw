@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>精益知识转盘抽题</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        h1 {
+            color: #fff;
+            margin-bottom: 30px;
+            font-size: 2rem;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+        }
+
+        .wheel-container {
+            position: relative;
+            width: 400px;
+            height: 400px;
+            margin-bottom: 30px;
+        }
+
+        .wheel {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            position: relative;
+            transition: transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99);
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.4), inset 0 0 20px rgba(0,0,0,0.2);
+        }
+
+        .wheel-segment {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            clip-path: polygon(50% 50%, 50% 0%, 100% 0%, 100% 50%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .wheel-segment span {
+            position: absolute;
+            top: 18%;
+            left: 62%;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .pointer {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 35px solid #ff4757;
+            z-index: 10;
+            filter: drop-shadow(0 3px 6px rgba(0,0,0,0.3));
+        }
+
+        .center-circle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #ffd700, #ffaa00);
+            border-radius: 50%;
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #333;
+            font-size: 0.8rem;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.6);
+        }
+
+        .spin-btn {
+            padding: 15px 50px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #fff;
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 20px rgba(238, 90, 36, 0.4);
+        }
+
+        .spin-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(238, 90, 36, 0.6);
+        }
+
+        .spin-btn:active {
+            transform: translateY(0);
+        }
+
+        .spin-btn:disabled {
+            background: #666;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: #fff;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 550px;
+            width: 90%;
+            text-align: center;
+            animation: slideUp 0.4s ease;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal h2 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1.2rem;
+            color: #ee5a24;
+        }
+
+        .modal .question {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: #222;
+            margin-bottom: 25px;
+            line-height: 1.6;
+        }
+
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 25px;
+        }
+
+        .option-btn {
+            padding: 14px 20px;
+            font-size: 1.1rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            background: #f9f9f9;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: left;
+        }
+
+        .option-btn:hover {
+            border-color: #4a90d9;
+            background: #eef5ff;
+        }
+
+        .option-btn.correct {
+            border-color: #27ae60;
+            background: #d4efdf;
+            color: #27ae60;
+            font-weight: bold;
+        }
+
+        .option-btn.wrong {
+            border-color: #e74c3c;
+            background: #fadbd8;
+            color: #e74c3c;
+        }
+
+        .option-btn:disabled {
+            cursor: not-allowed;
+        }
+
+        .result-text {
+            font-size: 1.3rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            min-height: 40px;
+        }
+
+        .result-text.correct {
+            color: #27ae60;
+        }
+
+        .result-text.wrong {
+            color: #e74c3c;
+        }
+
+        .close-btn {
+            padding: 12px 40px;
+            font-size: 1rem;
+            color: #fff;
+            background: linear-gradient(135deg, #4a90d9, #357abd);
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .close-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(74, 144, 217, 0.4);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(30px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        /* Canvas for wheel */
+        #wheelCanvas {
+            width: 400px;
+            height: 400px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎯 精益知识转盘抽题</h1>
+    <div class="wheel-container">
+        <div class="pointer"></div>
+        <canvas id="wheelCanvas" width="400" height="400"></canvas>
+        <div class="center-circle">抽题</div>
+    </div>
+    <button class="spin-btn" id="spinBtn">开始抽取</button>
+
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal">
+            <h2 id="questionNum"></h2>
+            <div class="question" id="questionText"></div>
+            <div class="options" id="optionsContainer"></div>
+            <div class="result-text" id="resultText"></div>
+            <button class="close-btn" id="closeBtn">关闭</button>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            {
+                id: 1,
+                question: "六西格玛绿带认证的典型时间是多久？",
+                options: ["A. 3个月", "B. 6个月", "C. 12个月"],
+                answer: 1
+            },
+            {
+                id: 2,
+                question: "在哪里可以查看精益认证的到期时间？",
+                options: ["A. Workday", "B. eKAIZEN", "C. 信息通"],
+                answer: 1
+            },
+            {
+                id: 3,
+                question: "请问八大浪费是哪个精益认证里的课程内容？",
+                options: ["A. 精益铜牌", "B. 精益银牌", "C. 六西格玛绿带"],
+                answer: 0
+            },
+            {
+                id: 4,
+                question: "精益银牌要完成多少培训课程？",
+                options: ["A. 6个", "B. 8个", "C. 10个"],
+                answer: 2
+            },
+            {
+                id: 5,
+                question: "请问SMED快速换模是哪个精益认证里的课程内容？",
+                options: ["A. 精益铜牌", "B. 精益银牌", "C. 六西格玛绿带"],
+                answer: 1
+            },
+            {
+                id: 6,
+                question: "精益铜牌认证的项目必须是项目组长吗？",
+                options: ["A. 是", "B. 不是"],
+                answer: 1
+            },
+            {
+                id: 7,
+                question: "六西格玛绿带认证延期，需要递交什么项目？",
+                options: ["A. A3", "B. 8D/DMAIC", "C. Blitz"],
+                answer: 0
+            },
+            {
+                id: 8,
+                question: "没有铜牌认证，可以申请银牌认证嘛？",
+                options: ["A. 可以", "B. 不可以"],
+                answer: 1
+            }
+        ];
+
+        const colors = [
+            '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4',
+            '#FFEAA7', '#DDA0DD', '#98D8C8', '#F7DC6F'
+        ];
+
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const spinBtn = document.getElementById('spinBtn');
+        const modalOverlay = document.getElementById('modalOverlay');
+        const questionNum = document.getElementById('questionNum');
+        const questionText = document.getElementById('questionText');
+        const optionsContainer = document.getElementById('optionsContainer');
+        const resultText = document.getElementById('resultText');
+        const closeBtn = document.getElementById('closeBtn');
+
+        let currentRotation = 0;
+        let isSpinning = false;
+
+        function drawWheel() {
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = 190;
+            const segmentAngle = (2 * Math.PI) / questions.length;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw outer ring
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius + 5, 0, 2 * Math.PI);
+            ctx.strokeStyle = '#ffd700';
+            ctx.lineWidth = 6;
+            ctx.stroke();
+
+            questions.forEach((q, i) => {
+                const startAngle = i * segmentAngle - Math.PI / 2;
+                const endAngle = startAngle + segmentAngle;
+
+                // Draw segment
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+                ctx.closePath();
+                ctx.fillStyle = colors[i];
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Draw text
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(startAngle + segmentAngle / 2);
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 18px Microsoft YaHei';
+                ctx.shadowColor = 'rgba(0,0,0,0.5)';
+                ctx.shadowBlur = 3;
+                ctx.fillText(`第${q.id}题`, radius * 0.65, 6);
+                ctx.restore();
+            });
+        }
+
+        function spinWheel() {
+            if (isSpinning) return;
+            isSpinning = true;
+            spinBtn.disabled = true;
+
+            // Random rotation: at least 5 full spins + random offset
+            const extraDegrees = Math.random() * 360;
+            const totalRotation = 360 * (5 + Math.random() * 3) + extraDegrees;
+            currentRotation += totalRotation;
+
+            canvas.style.transition = 'transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99)';
+            canvas.style.transform = `rotate(${currentRotation}deg)`;
+
+            setTimeout(() => {
+                isSpinning = false;
+                spinBtn.disabled = false;
+
+                // Calculate which segment the pointer is on
+                const normalizedDeg = currentRotation % 360;
+                const segmentAngle = 360 / questions.length;
+                // Pointer is at top (270 degrees in standard coords, but we offset by -90 in drawing)
+                const index = Math.floor(((360 - normalizedDeg % 360) % 360) / segmentAngle);
+                const selectedQuestion = questions[index % questions.length];
+
+                showQuestion(selectedQuestion);
+            }, 4200);
+        }
+
+        function showQuestion(q) {
+            questionNum.textContent = `第 ${q.id} 题`;
+            questionText.textContent = q.question;
+            optionsContainer.innerHTML = '';
+            resultText.textContent = '';
+            resultText.className = 'result-text';
+
+            q.options.forEach((opt, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.textContent = opt;
+                btn.addEventListener('click', () => checkAnswer(i, q.answer, btn));
+                optionsContainer.appendChild(btn);
+            });
+
+            modalOverlay.classList.add('active');
+        }
+
+        function checkAnswer(selected, correct, btn) {
+            const buttons = optionsContainer.querySelectorAll('.option-btn');
+            buttons.forEach(b => b.disabled = true);
+
+            if (selected === correct) {
+                btn.classList.add('correct');
+                resultText.textContent = '✅ 回答正确！太棒了！';
+                resultText.className = 'result-text correct';
+            } else {
+                btn.classList.add('wrong');
+                buttons[correct].classList.add('correct');
+                resultText.textContent = '❌ 回答错误，正确答案已标出';
+                resultText.className = 'result-text wrong';
+            }
+        }
+
+        closeBtn.addEventListener('click', () => {
+            modalOverlay.classList.remove('active');
+        });
+
+        spinBtn.addEventListener('click', spinWheel);
+
+        // Initial draw
+        drawWheel();
+    </script>
+</body>
+</html>
